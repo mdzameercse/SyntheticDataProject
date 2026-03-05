@@ -75,41 +75,64 @@
 
 
 import os
-import pandas as pd
-from typing import Optional, Tuple
 import uuid
+from typing import Optional, Tuple
+
+import pandas as pd
 
 UPLOAD_DIR = "uploads"
 DOWNLOAD_DIR = "downloads"
 GENERATED_DIR = "generated"
 
+
 def save_uploaded_file(file_content: bytes, filename: str, file_type: str) -> str:
-    """Save uploaded file and return file path"""
+    """Save uploaded file and return file path."""
     file_id = str(uuid.uuid4())
     ext = os.path.splitext(filename)[1]
     filepath = os.path.join(UPLOAD_DIR, f"{file_id}{ext}")
-    
+
     os.makedirs(UPLOAD_DIR, exist_ok=True)
     with open(filepath, "wb") as f:
         f.write(file_content)
-    
+
     return filepath
 
+
 def load_dataset(filepath: str, data_type: str) -> Tuple[pd.DataFrame, Optional[dict]]:
-    """Load dataset based on type (tabular or time-series only)"""
-    if data_type not in ["tabular", "time-series"]:
-        raise ValueError(f"Unsupported data type: {data_type}. Only 'tabular' and 'time-series' are allowed.")
+    """Load dataset based on type.
 
-    df = pd.read_csv(filepath)
-    metadata = {
-        "columns": [str(col) for col in df.columns.tolist()],
-        "shape": list(df.shape),
-        "dtypes": {str(k): str(v) for k, v in df.dtypes.to_dict().items()}
-    }
-    return df, metadata
+    Supported types:
+    - tabular (CSV)
+    - time-series (CSV)
+    - image (CSV of flattened pixels)
+    - text (TXT, one sample per line)
+    """
+    if data_type in ["tabular", "time-series", "image"]:
+        df = pd.read_csv(filepath)
+        metadata = {
+            "columns": [str(col) for col in df.columns.tolist()],
+            "shape": list(df.shape),
+            "dtypes": {str(k): str(v) for k, v in df.dtypes.to_dict().items()},
+        }
+        return df, metadata
 
-def save_generated_data(data: pd.DataFrame, file_id: str, format: str = "csv") -> str:
-    """Save generated synthetic data (CSV only)"""
+    if data_type == "text":
+        with open(filepath, "r", encoding="utf-8") as f:
+            lines = f.read().splitlines()
+        df = pd.DataFrame({"text": lines})
+        metadata = {"type": "text", "lines": len(lines)}
+        return df, metadata
+
+    raise ValueError(
+        f"Unsupported data type: {data_type}. "
+        "Supported types: 'tabular', 'time-series', 'image', 'text'."
+    )
+
+
+def save_generated_data(
+    data: pd.DataFrame, file_id: str, format: str = "csv"
+) -> str:
+    """Save generated synthetic data (CSV only)."""
     if format != "csv":
         raise ValueError("Only CSV format is supported for saving data.")
 
@@ -118,14 +141,10 @@ def save_generated_data(data: pd.DataFrame, file_id: str, format: str = "csv") -
     data.to_csv(filepath, index=False)
     return filepath
 
+
 def get_file_path(file_id: str) -> Optional[str]:
-    """Get file path by ID (CSV or PNG only)"""
+    """Get file path by ID (CSV only)."""
     filepath = os.path.join(DOWNLOAD_DIR, f"{file_id}.csv")
     if os.path.exists(filepath):
         return filepath
-    
-    filepath = os.path.join(DOWNLOAD_DIR, f"{file_id}.png")
-    if os.path.exists(filepath):
-        return filepath
-    
     return None

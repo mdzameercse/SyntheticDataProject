@@ -65,9 +65,9 @@ export const generateText = async (
   return response.data;
 };
 
-export const generateImage = async (numSamples = 64, config = null) => {
+export const generateImage = async (fileId, numSamples = 1000, config = null) => {
   const response = await api.post("/generate/image", {
-    file_id: "mnist",
+    file_id: fileId,
     num_samples: numSamples,
     config: config,
   });

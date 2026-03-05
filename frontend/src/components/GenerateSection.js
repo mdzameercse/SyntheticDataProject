@@ -149,7 +149,7 @@ const GenerateSection = ({ uploadedFile, onGenerateSuccess }) => {
   const [topRows, setTopRows] = useState([]);
 
   const handleGenerate = async () => {
-    if (!uploadedFile && generationType !== 'image') {
+    if (!uploadedFile) {
       setStatus({ type: 'error', message: 'Please upload a file first' });
       return;
     }
@@ -159,36 +159,34 @@ const GenerateSection = ({ uploadedFile, onGenerateSuccess }) => {
     setTopRows([]);
 
     try {
-      let result;
-      const fileId = uploadedFile?.fileId || 'mnist';
+      let generatedResult;
+      const fileId = uploadedFile.fileId;
 
       switch (generationType) {
         case 'tabular':
-          result = await generateTabular(fileId, numSamples);
+          generatedResult = await generateTabular(fileId, numSamples);
           break;
         case 'time-series':
-          result = await generateTimeSeries(fileId, numSamples);
+          generatedResult = await generateTimeSeries(fileId, numSamples);
           break;
         case 'image':
-          result = await generateImage(numSamples);
+          generatedResult = await generateImage(fileId, numSamples);
           break;
         default:
           throw new Error('Invalid generation type');
       }
 
       setStatus({ type: 'success', message: 'Synthetic data generated successfully!' });
-      setResult(result);
+      setResult(generatedResult);
       onGenerateSuccess({
-        fileId: result.file_id,
+        fileId: generatedResult.file_id,
         type: generationType,
-        numSamples: result.num_samples || numSamples,
+        numSamples: generatedResult.num_samples || numSamples,
       });
 
-      // Fetch top 10 rows of generated CSV data (tabular/time-series)
-      if (generationType !== 'image') {
-        const generatedFile = await fetchGeneratedFile(result.file_id);
-        setTopRows(generatedFile.slice(0, 10));
-      }
+      // Fetch top 10 rows of generated CSV data (all dataset types use CSV outputs)
+      const generatedFile = await fetchGeneratedFile(generatedResult.file_id);
+      setTopRows(generatedFile.slice(0, 10));
 
     } catch (error) {
       setStatus({
@@ -219,7 +217,7 @@ const GenerateSection = ({ uploadedFile, onGenerateSuccess }) => {
     <div className="card">
       <h2>Generate Synthetic Data</h2>
 
-      {!uploadedFile && generationType !== 'image' && (
+      {!uploadedFile && (
         <div className="status info">
           Please upload a file in the Upload Data tab first.
         </div>
@@ -230,35 +228,20 @@ const GenerateSection = ({ uploadedFile, onGenerateSuccess }) => {
         <select value={generationType} onChange={(e) => setGenerationType(e.target.value)}>
           <option value="tabular">Tabular (CTGAN)</option>
           <option value="time-series">Time-Series (TimeGAN)</option>
-          <option value="image">Image (DCGAN - MNIST)</option>
+          <option value="image">Image (DCGAN)</option>
         </select>
       </div>
 
-      {generationType !== 'image' && (
-        <div className="input-group">
-          <label>Number of Samples</label>
-          <input
-            type="number"
-            value={numSamples}
-            onChange={(e) => setNumSamples(parseInt(e.target.value))}
-            min="1"
-            max="10000"
-          />
-        </div>
-      )}
-
-      {generationType === 'image' && (
-        <div className="input-group">
-          <label>Number of Images (max 64)</label>
-          <input
-            type="number"
-            value={numSamples}
-            onChange={(e) => setNumSamples(Math.min(64, parseInt(e.target.value)))}
-            min="1"
-            max="64"
-          />
-        </div>
-      )}
+      <div className="input-group">
+        <label>Number of Samples</label>
+        <input
+          type="number"
+          value={numSamples}
+          onChange={(e) => setNumSamples(parseInt(e.target.value))}
+          min="1"
+          max="10000"
+        />
+      </div>
 
       {status && <div className={`status ${status.type}`}>{status.message}</div>}
 
@@ -310,7 +293,7 @@ const GenerateSection = ({ uploadedFile, onGenerateSuccess }) => {
       <button
         className="button"
         onClick={handleGenerate}
-        disabled={loading || (!uploadedFile && generationType !== 'image')}
+        disabled={loading || !uploadedFile}
       >
         {loading ? 'Generating...' : 'Generate Synthetic Data'}
       </button>

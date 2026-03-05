@@ -45,28 +45,31 @@
 #         }
 #     except Exception as e:
 #         raise HTTPException(status_code=500, detail=f"Error processing file: {str(e)}")
+import logging
 from fastapi import APIRouter, UploadFile, File, HTTPException
 import os
 from app.utils.file_handler import save_uploaded_file, load_dataset
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
+
 
 @router.post("/")
 async def upload_file(
     file: UploadFile = File(...),
-    data_type: str = "tabular"
+    data_type: str = "tabular",
 ):
     """
     Upload dataset file:
     - tabular → CSV
     - time-series → CSV
-    - text → TXT
+    - image → CSV (flattened pixels)
     """
 
-    if data_type not in ["tabular", "time-series", "text"]:
+    if data_type not in ["tabular", "time-series", "image"]:
         raise HTTPException(
             status_code=400,
-            detail="Invalid data_type. Must be tabular, time-series, or text"
+            detail="Invalid data_type. Must be tabular, time-series, or image",
         )
 
     filename = file.filename
@@ -75,22 +78,26 @@ async def upload_file(
 
     ext = os.path.splitext(filename)[1].lower()
 
-    if data_type in ["tabular", "time-series"] and ext != ".csv":
+    # All supported types here use CSV
+    if ext != ".csv":
         raise HTTPException(status_code=400, detail="CSV file required")
-
-    if data_type == "text" and ext != ".txt":
-        raise HTTPException(status_code=400, detail="TXT file required")
 
     try:
         content = await file.read()
         filepath = save_uploaded_file(content, filename, data_type)
         df, metadata = load_dataset(filepath, data_type)
 
+        if data_type == "image":
+            logger.info("Dataset uploaded: %s", filename)
+            logger.info("Dataset type: Image CSV")
+            logger.info("Dataset shape: %s", df.shape)
+            logger.info("Saved upload path: %s", filepath)
+
         return {
             "file_id": os.path.splitext(os.path.basename(filepath))[0],
             "filepath": filepath,
             "metadata": metadata,
-            "message": "File uploaded successfully"
+            "message": "File uploaded successfully",
         }
 
     except Exception as e:

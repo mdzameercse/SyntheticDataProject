@@ -79,6 +79,7 @@ const UploadSection = ({ onUploadSuccess }) => {
         <select value={dataType} onChange={(e) => setDataType(e.target.value)}>
           <option value="tabular">Tabular (CSV)</option>
           <option value="time-series">Time-Series (CSV)</option>
+          <option value="image">Image (CSV of flattened pixels)</option>
         </select>
       </div>
 
